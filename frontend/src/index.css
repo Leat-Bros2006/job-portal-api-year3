@@ -1,0 +1,15 @@
+@import url("https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@100..700&display=swap");
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Kantumruy Pro", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* ធ្វើឱ្យ Scrollbar, Select និង Date Picker ប្តូរពណ៌តាម Theme ដែរ */
+:root {
+  color-scheme: light;
+}
+.dark {
+  color-scheme: dark;
+}
