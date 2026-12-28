@@ -8,24 +8,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit();
 }
 
+// ទាញ id និង role ពិតចេញពី Token លើ Server
 $authUser = requireRole($conn, ['employer', 'admin']);
 $employer_id = $authUser['id'];
 $role = $authUser['role'];
 
 $data = json_decode(file_get_contents('php://input'));
 $id = isset($data->id) ? (int)$data->id : 0;
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['status' => 'error', 'message' => 'Method not allowed']);
-    exit();
-}
-
-$data = json_decode(file_get_contents('php://input'));
-
-$id = isset($data->id) ? (int)$data->id : 0;
-$employer_id = isset($data->employer_id) ? (int)$data->employer_id : 0;
-$role = trim($data->role ?? 'employer');
 
 if ($id <= 0) {
     http_response_code(400);
@@ -34,9 +23,11 @@ if ($id <= 0) {
 }
 
 try {
+    // ពិនិត្យថាការងារមានពិត និងជាកម្មសិទ្ធិរបស់ employer (បើមិនមែន admin)
     $checkSql = $role === 'admin'
         ? "SELECT id FROM jobs WHERE id = :id"
         : "SELECT id FROM jobs WHERE id = :id AND employer_id = :employer_id";
+
     $checkStmt = $conn->prepare($checkSql);
     $checkStmt->bindValue(':id', $id, PDO::PARAM_INT);
     if ($role !== 'admin') {

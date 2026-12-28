@@ -1,5 +1,6 @@
 <?php
 require_once '../config/db.php';
+require_once '../config/auth.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -7,22 +8,31 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit();
 }
 
-$job_id = $_POST['job_id'] ?? '';
-$seeker_id = $_POST['seeker_id'] ?? '';
-$cover_letter = $_POST['cover_letter'] ?? '';
+// ផ្ទៀងផ្ទាត់ Token និងអនុញ្ញាតតែគណនី seeker ប៉ុណ្ណោះ
+$authUser = requireRole($conn, ['seeker']);
+$seeker_id = $authUser['id'];
 
-if (empty($job_id) || empty($seeker_id) || !isset($_FILES['cv'])) {
+$job_id = isset($_POST['job_id']) ? (int)$_POST['job_id'] : 0;
+$cover_letter = trim($_POST['cover_letter'] ?? '');
+
+if ($job_id <= 0 || !isset($_FILES['cv']) || $_FILES['cv']['error'] !== UPLOAD_ERR_OK) {
     http_response_code(400);
     echo json_encode(["status" => "error", "message" => "សូមបំពេញព័ត៌មាន និងភ្ជាប់ File CV (PDF)!"]);
     exit();
 }
 
-// ពិនិត្យប្រភេទ File (អនុញ្ញាតតែ PDF)
+// ពិនិត្យប្រភេទ និងទំហំ File (អនុញ្ញាតតែ PDF មិនលើស 5MB)
 $file = $_FILES['cv'];
 $ext = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
 if ($ext !== 'pdf') {
     http_response_code(400);
     echo json_encode(["status" => "error", "message" => "សូម Upload តែ File ប្រភេទ PDF ប៉ុណ្ណោះ!"]);
+    exit();
+}
+
+if ($file['size'] > 5 * 1024 * 1024) {
+    http_response_code(400);
+    echo json_encode(["status" => "error", "message" => "File CV ធំពេក! សូមប្រើ File ទំហំមិនលើស 5MB ។"]);
     exit();
 }
 
@@ -50,6 +60,9 @@ if (move_uploaded_file($file['tmp_name'], $target_path)) {
             "cv_path" => $db_path
         ]);
     } catch (PDOException $e) {
+        if (file_exists($target_path)) {
+            unlink($target_path);
+        }
         http_response_code(500);
         echo json_encode(["status" => "error", "message" => "មានបញ្ហា៖ " . $e->getMessage()]);
     }
@@ -57,4 +70,3 @@ if (move_uploaded_file($file['tmp_name'], $target_path)) {
     http_response_code(500);
     echo json_encode(["status" => "error", "message" => "មិនអាច Upload File CV បានទេ!"]);
 }
-?>

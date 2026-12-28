@@ -10,15 +10,24 @@ import {
     X,
 } from 'lucide-react';
 import ThemeToggle from '../components/ThemeToggle';
+import { logoutUser } from '../services/authService';
 
 function AdminLayout({ user, setUser }) {
     const navigate = useNavigate();
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
-    const handleLogout = () => {
-        localStorage.removeItem('user');
-        setUser(null);
-        navigate('/login');
+    const handleLogout = async () => {
+        try {
+            await logoutUser();
+        } catch {
+            // បន្តសម្អាត localStorage ទោះ Token ចាស់ផុតកំណត់ ឬ Server មិនឆ្លើយតបក៏ដោយ
+        } finally {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            setUser(null);
+            setSidebarOpen(false);
+            navigate('/login', { replace: true });
+        }
     };
 
     const navItemClass = ({ isActive }) =>
@@ -51,6 +60,7 @@ function AdminLayout({ user, setUser }) {
                             <span>Admin Panel</span>
                         </div>
                         <button
+                            type="button"
                             onClick={() => setSidebarOpen(false)}
                             className="lg:hidden text-slate-400 hover:text-white cursor-pointer"
                             aria-label="Close sidebar"
@@ -89,6 +99,7 @@ function AdminLayout({ user, setUser }) {
                         មើលវេបសាយដើម
                     </Link>
                     <button
+                        type="button"
                         onClick={handleLogout}
                         className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm text-red-400 hover:bg-red-500/10 hover:text-red-300 transition cursor-pointer"
                     >
@@ -103,6 +114,7 @@ function AdminLayout({ user, setUser }) {
                 <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 transition-colors">
                     <div className="flex items-center gap-3">
                         <button
+                            type="button"
                             onClick={() => setSidebarOpen(true)}
                             className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
                             aria-label="Open sidebar"

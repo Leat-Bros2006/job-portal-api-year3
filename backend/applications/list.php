@@ -1,8 +1,15 @@
 <?php
 require_once '../config/db.php';
+require_once '../config/auth.php';
 
-$employer_id = $_GET['employer_id'] ?? '';
-$seeker_id = $_GET['seeker_id'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+    http_response_code(405);
+    echo json_encode(["status" => "error", "message" => "Method មិនត្រឹមត្រូវ!"]);
+    exit();
+}
+
+// ផ្ទៀងផ្ទាត់ Token ដើម្បីដឹងថាអ្នកណាកំពុងទាញទិន្នន័យ
+$authUser = requireAuth($conn);
 
 try {
     $sql = "
@@ -17,12 +24,27 @@ try {
     ";
     $params = [];
 
-    if (!empty($employer_id)) {
-        $sql .= " AND j.employer_id = ?";
-        $params[] = $employer_id;
-    } elseif (!empty($seeker_id)) {
+    if ($authUser['role'] === 'seeker') {
         $sql .= " AND a.seeker_id = ?";
-        $params[] = $seeker_id;
+        $params[] = $authUser['id'];
+    } elseif ($authUser['role'] === 'employer') {
+        $sql .= " AND j.employer_id = ?";
+        $params[] = $authUser['id'];
+    } elseif ($authUser['role'] === 'admin') {
+        $employer_id = isset($_GET['employer_id']) ? (int)$_GET['employer_id'] : 0;
+        $seeker_id = isset($_GET['seeker_id']) ? (int)$_GET['seeker_id'] : 0;
+
+        if ($employer_id > 0) {
+            $sql .= " AND j.employer_id = ?";
+            $params[] = $employer_id;
+        } elseif ($seeker_id > 0) {
+            $sql .= " AND a.seeker_id = ?";
+            $params[] = $seeker_id;
+        }
+    } else {
+        http_response_code(403);
+        echo json_encode(["status" => "error", "message" => "អ្នកមិនមានសិទ្ធិមើលទិន្នន័យនេះទេ!"]);
+        exit();
     }
 
     $sql .= " ORDER BY a.applied_at DESC";
@@ -36,4 +58,3 @@ try {
     http_response_code(500);
     echo json_encode(["status" => "error", "message" => "មានបញ្ហា៖ " . $e->getMessage()]);
 }
-?>

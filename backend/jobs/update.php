@@ -8,6 +8,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit();
 }
 
+// ទាញ id និង role ពិតចេញពី Token លើ Server
 $authUser = requireRole($conn, ['employer', 'admin']);
 $employer_id = $authUser['id'];
 $role = $authUser['role'];
@@ -20,27 +21,11 @@ $description = trim($data->description ?? '');
 $location = trim($data->location ?? '');
 $category_id = isset($data->category_id) ? (int)$data->category_id : 1;
 $salary_range = trim($data->salary_range ?? '');
-$job_type = trim($data->job_type ?? 'Full-time');
-$deadline = !empty($data->deadline) ? trim($data->deadline) : null;
-
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['status' => 'error', 'message' => 'Method not allowed']);
-    exit();
+$job_type = trim($data->job_type ?? '');
+if ($job_type === '') {
+    $job_type = 'Full-time';
 }
-
-$data = json_decode(file_get_contents('php://input'));
-
-$id = isset($data->id) ? (int)$data->id : 0;
-$title = trim($data->title ?? '');
-$description = trim($data->description ?? '');
-$location = trim($data->location ?? '');
-$category_id = isset($data->category_id) ? (int)$data->category_id : 1;
-$salary_range = trim($data->salary_range ?? '');
-$job_type = trim($data->job_type ?? 'Full-time');
 $deadline = !empty($data->deadline) ? trim($data->deadline) : null;
-$employer_id = isset($data->employer_id) ? (int)$data->employer_id : 0;
-$role = trim($data->role ?? 'employer');
 
 if ($id <= 0 || $title === '' || $description === '' || $location === '') {
     http_response_code(400);
@@ -53,14 +38,10 @@ try {
     $checkSql = $role === 'admin'
         ? "SELECT id FROM jobs WHERE id = :id"
         : "SELECT id FROM jobs WHERE id = :id AND employer_id = :employer_id";
+
     $checkStmt = $conn->prepare($checkSql);
     $checkStmt->bindValue(':id', $id, PDO::PARAM_INT);
     if ($role !== 'admin') {
-        if ($employer_id <= 0) {
-            http_response_code(403);
-            echo json_encode(['status' => 'error', 'message' => 'មិនមានសិទ្ធិកែប្រែការងារនេះទេ!']);
-            exit();
-        }
         $checkStmt->bindValue(':employer_id', $employer_id, PDO::PARAM_INT);
     }
     $checkStmt->execute();

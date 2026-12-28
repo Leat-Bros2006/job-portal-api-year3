@@ -20,22 +20,51 @@ import { ThemeProvider } from './context/ThemeContext';
 function App() {
     const [user, setUser] = useState(() => {
         try {
-            const saved = localStorage.getItem('user');
-            return saved ? JSON.parse(saved) : null;
+            const token = localStorage.getItem('token');
+            const savedUser = localStorage.getItem('user');
+
+            if (!token || !savedUser) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                return null;
+            }
+
+            return JSON.parse(savedUser);
         } catch {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
             return null;
         }
     });
 
     const renderAdminLayout = () => {
         if (!user) return <Navigate to="/login" replace />;
-        if (user.role === 'seeker') return <Navigate to="/" replace />;
+        if (user.role !== 'employer' && user.role !== 'admin') {
+            return <Navigate to="/" replace />;
+        }
         return <AdminLayout user={user} setUser={setUser} />;
+    };
+
+    const renderAuthLayout = () => {
+        if (user) {
+            return (
+                <Navigate
+                    to={user.role === 'seeker' ? '/' : '/admin'}
+                    replace
+                />
+            );
+        }
+        return <AuthLayout />;
     };
 
     const redirectDashboard = () => {
         if (!user) return <Navigate to="/login" replace />;
-        return <Navigate to={user.role === 'seeker' ? '/my-applications' : '/admin'} replace />;
+        return (
+            <Navigate
+                to={user.role === 'seeker' ? '/my-applications' : '/admin'}
+                replace
+            />
+        );
     };
 
     return (
@@ -62,17 +91,20 @@ function App() {
                         <Route path="/dashboard" element={redirectDashboard()} />
                     </Route>
 
-                    {/* 2. Auth Layout (គ្មាន Navbar / Sidebar) */}
-                    <Route element={<AuthLayout />}>
+                    {/* 2. Auth Layout */}
+                    <Route element={renderAuthLayout()}>
                         <Route path="/login" element={<Login setUser={setUser} />} />
                         <Route path="/register" element={<Register />} />
                     </Route>
 
-                    {/* 3. Admin Layout (មាន Sidebar & Topbar ផ្ទាល់ខ្លួន) */}
+                    {/* 3. Admin Layout */}
                     <Route path="/admin" element={renderAdminLayout()}>
                         <Route index element={<AdminDashboard user={user} />} />
                         <Route path="post-job" element={<JobForm user={user} />} />
                     </Route>
+
+                    {/* 4. Protect URL  */}
+                    <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
             </BrowserRouter>
         </ThemeProvider>
