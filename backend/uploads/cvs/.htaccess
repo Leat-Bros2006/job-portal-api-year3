@@ -1,0 +1,7 @@
+# បិទមិនឱ្យបង្ហាញបញ្ជី File ទាំងអស់ពេលគេវាយ URL ចូល Folder ផ្ទាល់
+Options -Indexes
+
+# ការពារមិនឱ្យ Run PHP ឬ Script ផ្សេងៗក្នុង Folder នេះ
+<FilesMatch "\.(php|phtml|php3|php4|php5|phar|js|html|htm)$">
+    Require all denied
+</FilesMatch>

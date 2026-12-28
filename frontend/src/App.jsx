@@ -16,6 +16,7 @@ import About from './pages/user/About';
 import Companies from './pages/user/Companies';
 import Contact from './pages/user/Contact';
 import { ThemeProvider } from './context/ThemeContext';
+import Profile from './pages/Profile';
 
 function App() {
     const [user, setUser] = useState(() => {
@@ -89,6 +90,16 @@ function App() {
                             }
                         />
                         <Route path="/dashboard" element={redirectDashboard()} />
+                        <Route
+                            path="/profile"
+                            element={
+                                user ? (
+                                    <Profile user={user} setUser={setUser} />
+                                ) : (
+                                    <Navigate to="/login" replace />
+                                )
+                            }
+                        />
                     </Route>
 
                     {/* 2. Auth Layout */}

@@ -36,6 +36,30 @@ if ($file['size'] > 5 * 1024 * 1024) {
     exit();
 }
 
+try {
+    // 1. ពិនិត្យថាការងារនេះមានពិតក្នុង Database
+    $jobCheck = $conn->prepare("SELECT id FROM jobs WHERE id = ? LIMIT 1");
+    $jobCheck->execute([$job_id]);
+    if (!$jobCheck->fetch()) {
+        http_response_code(404);
+        echo json_encode(["status" => "error", "message" => "រកមិនឃើញការងារនេះទេ!"]);
+        exit();
+    }
+
+    // 2. ការពារកុំឱ្យអ្នកដដែលដាក់ពាក្យលើការងារដដែលជាន់គ្នា
+    $dupCheck = $conn->prepare("SELECT id FROM applications WHERE job_id = ? AND seeker_id = ? LIMIT 1");
+    $dupCheck->execute([$job_id, $seeker_id]);
+    if ($dupCheck->fetch()) {
+        http_response_code(409);
+        echo json_encode(["status" => "error", "message" => "អ្នកបានដាក់ពាក្យសម្រាប់ការងារនេះរួចហើយ!"]);
+        exit();
+    }
+} catch (PDOException $e) {
+    http_response_code(500);
+    echo json_encode(["status" => "error", "message" => "មានបញ្ហា៖ " . $e->getMessage()]);
+    exit();
+}
+
 // បង្កើតឈ្មោះ File ថ្មីកុំឱ្យជាន់គ្នា
 $upload_dir = '../uploads/cvs/';
 if (!is_dir($upload_dir)) {

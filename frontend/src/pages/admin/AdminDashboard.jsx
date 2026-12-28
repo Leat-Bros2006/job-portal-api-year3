@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { API_BASE_URL } from '../../services/api';
 import { Link } from 'react-router';
 import {
     Users,
@@ -189,7 +190,7 @@ function AdminDashboard({ user }) {
                                         <td className="px-5 py-4">
                                             {app.cv_file_path ? (
                                                 <a
-                                                    href={`http://localhost:8000/${app.cv_file_path}`}
+                                                    href={`${API_BASE_URL}/${app.cv_file_path}`}
                                                     target="_blank"
                                                     rel="noreferrer"
                                                     className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline font-medium"

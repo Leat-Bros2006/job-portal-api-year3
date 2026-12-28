@@ -1,0 +1,14 @@
+# Frontend dependencies & build
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+
+# Backend sensitive config & test CV files
+backend/.env
+backend/uploads/cvs/*.pdf
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/

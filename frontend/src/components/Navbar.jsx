@@ -82,10 +82,21 @@ function Navbar({ user, setUser }) {
                                 <span>{isManager ? 'គ្រប់គ្រងការងារ' : 'ប្រវត្តិដាក់ពាក្យ'}</span>
                             </Link>
 
-                            {/* កន្លែងបង្ហាញឈ្មោះអ្នកប្រើ (Leat Bros) */}
-                            <div className="flex items-center gap-1.5 text-sm text-slate-700 dark:text-slate-300 border-l border-slate-200 dark:border-slate-700 pl-3">
-                                <User className="w-4 h-4 text-slate-400" />
-                                <span className="font-medium max-w-[120px] truncate">{user.name}</span>
+                            {/* ចុចលើឈ្មោះគណនី ដើម្បីចូលទំព័រ Profile */}
+                            <div className="border-l border-slate-200 dark:border-slate-700 pl-3">
+                                <NavLink
+                                    to="/profile"
+                                    title="គណនីរបស់ខ្ញុំ"
+                                    className={({ isActive }) =>
+                                        `flex items-center gap-1.5 text-sm px-2.5 py-1.5 rounded-lg transition ${isActive
+                                            ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
+                                            : 'text-slate-700 hover:text-blue-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-blue-400 dark:hover:bg-slate-800'
+                                        }`
+                                    }
+                                >
+                                    <User className="w-4 h-4 shrink-0" />
+                                    <span className="font-medium max-w-[120px] truncate">{user.name}</span>
+                                </NavLink>
                             </div>
 
                             <button
@@ -181,13 +192,26 @@ function Navbar({ user, setUser }) {
                                     <LayoutDashboard className="w-4 h-4" />
                                     {isManager ? 'គ្រប់គ្រងការងារ' : 'ប្រវត្តិដាក់ពាក្យ'}
                                 </Link>
+                                <NavLink
+                                    to="/profile"
+                                    onClick={() => setMobileOpen(false)}
+                                    className={({ isActive }) =>
+                                        `flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition ${isActive
+                                            ? 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400'
+                                            : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                        }`
+                                    }
+                                >
+                                    <User className="w-4 h-4" />
+                                    គណនីរបស់ខ្ញុំ ({user.name})
+                                </NavLink>
                                 <button
                                     type="button"
                                     onClick={handleLogout}
                                     className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 text-sm font-medium cursor-pointer"
                                 >
                                     <LogOut className="w-4 h-4" />
-                                    ចាកចេញ ({user.name})
+                                    ចាកចេញ
                                 </button>
                             </>
                         ) : (

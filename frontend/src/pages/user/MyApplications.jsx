@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { FileText, ExternalLink } from 'lucide-react';
 import { getApplications } from '../../services/jobService';
+import { API_BASE_URL } from '../../services/api';
 
 const STATUS_BADGE = {
     pending:
@@ -107,7 +108,7 @@ function MyApplications({ user }) {
                                             <td className="px-5 py-4">
                                                 {app.cv_file_path ? (
                                                     <a
-                                                        href={`http://localhost:8000/${app.cv_file_path}`}
+                                                        href={`${API_BASE_URL}/${app.cv_file_path}`}
                                                         target="_blank"
                                                         rel="noreferrer"
                                                         className="inline-flex items-center gap-1 text-blue-600 dark:text-blue-400 hover:underline"

@@ -21,8 +21,12 @@ import {
     Sparkles,
     Briefcase,
     PlusCircle,
+    ChevronLeft,
+    ChevronRight,
 } from 'lucide-react';
 import { getJobs } from '../../services/jobService';
+
+const ITEMS_PER_PAGE = 6;
 
 const CATEGORIES = [
     {
@@ -118,20 +122,47 @@ function Home() {
     const [categoryId, setCategoryId] = useState('');
     const [selectedTypes, setSelectedTypes] = useState([]);
 
-    const fetchJobs = async (searchVal = '', catVal = '') => {
+    // Pagination state
+    const [page, setPage] = useState(1);
+    const [totalJobs, setTotalJobs] = useState(0);
+    const [totalPages, setTotalPages] = useState(1);
+
+    // ទាញទិន្នន័យសរុបម្តងសម្រាប់ Hero Stats និងចំនួនការងារតាមប្រភេទ
+    const fetchAllJobsSummary = async () => {
+        try {
+            const res = await getJobs({});
+            if (res.data.status === 'success') {
+                setAllJobs(res.data.data || []);
+            }
+        } catch {
+            // រំលងបើមាន Error (fetchJobs នឹងបង្ហាញសារ Error រួចហើយ)
+        }
+    };
+
+    const fetchJobs = async (
+        searchVal = '',
+        catVal = '',
+        typesVal = [],
+        pageVal = 1
+    ) => {
         setLoading(true);
         setError('');
         try {
-            const params = {};
+            const params = {
+                page: pageVal,
+                limit: ITEMS_PER_PAGE,
+            };
             if (searchVal.trim()) params.search = searchVal.trim();
             if (catVal) params.category_id = catVal;
+            if (typesVal.length > 0) params.job_type = typesVal.join(',');
 
             const res = await getJobs(params);
             if (res.data.status === 'success') {
-                setJobs(res.data.data);
-                if (!searchVal.trim() && !catVal) {
-                    setAllJobs(res.data.data);
-                }
+                const pagination = res.data.pagination;
+                setJobs(res.data.data || []);
+                setPage(pagination?.page || pageVal);
+                setTotalJobs(pagination?.total ?? res.data.total ?? 0);
+                setTotalPages(pagination?.total_pages || 1);
             }
         } catch {
             setError('មិនអាចទាញទិន្នន័យការងារបានទេ។ សូមពិនិត្យមើលថា PHP Server កំពុងដំណើរការ។');
@@ -141,7 +172,8 @@ function Home() {
     };
 
     useEffect(() => {
-        fetchJobs('', '');
+        fetchAllJobsSummary();
+        fetchJobs('', '', [], 1);
     }, []);
 
     const scrollToJobs = () => {
@@ -150,48 +182,70 @@ function Home() {
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
-        fetchJobs(search, categoryId);
+        setPage(1);
+        fetchJobs(search, categoryId, selectedTypes, 1);
         scrollToJobs();
     };
 
     const handleCategoryChange = (newCatId, shouldScroll = false) => {
         setCategoryId(newCatId);
-        fetchJobs(search, newCatId);
+        setPage(1);
+        fetchJobs(search, newCatId, selectedTypes, 1);
         if (shouldScroll) scrollToJobs();
     };
 
     const handleQuickTag = (tag) => {
+        setPage(1);
         if (tag.type === 'search') {
             setSearch(tag.value);
             setCategoryId('');
             setSelectedTypes([]);
-            fetchJobs(tag.value, '');
+            fetchJobs(tag.value, '', [], 1);
         } else {
+            const nextTypes = [tag.value];
             setSearch('');
             setCategoryId('');
-            setSelectedTypes([tag.value]);
-            fetchJobs('', '');
+            setSelectedTypes(nextTypes);
+            fetchJobs('', '', nextTypes, 1);
         }
         scrollToJobs();
     };
 
     const toggleJobType = (type) => {
-        setSelectedTypes((prev) =>
-            prev.includes(type) ? prev.filter((item) => item !== type) : [...prev, type]
-        );
+        const nextTypes = selectedTypes.includes(type)
+            ? selectedTypes.filter((item) => item !== type)
+            : [...selectedTypes, type];
+        setSelectedTypes(nextTypes);
+        setPage(1);
+        fetchJobs(search, categoryId, nextTypes, 1);
     };
 
     const resetFilters = () => {
         setSearch('');
         setCategoryId('');
         setSelectedTypes([]);
-        fetchJobs('', '');
+        setPage(1);
+        fetchJobs('', '', [], 1);
     };
 
-    const filteredJobs =
-        selectedTypes.length === 0
-            ? jobs
-            : jobs.filter((job) => selectedTypes.includes(job.job_type));
+    const handlePageChange = (newPage) => {
+        if (newPage < 1 || newPage > totalPages || newPage === page) return;
+        setPage(newPage);
+        fetchJobs(search, categoryId, selectedTypes, newPage);
+        scrollToJobs();
+    };
+
+    // បង្កើតលេខទំព័រ (បង្ហាញ ... បើមានច្រើនទំព័រ)
+    const getPageNumbers = () => {
+        if (totalPages <= 5) {
+            return Array.from({ length: totalPages }, (_, i) => i + 1);
+        }
+        if (page <= 3) return [1, 2, 3, 4, '...', totalPages];
+        if (page >= totalPages - 2) {
+            return [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+        }
+        return [1, '...', page - 1, page, page + 1, '...', totalPages];
+    };
 
     const uniqueCompanies = new Set(
         allJobs.map((j) => j.company_name).filter(Boolean)
@@ -336,17 +390,31 @@ function Home() {
                 id="job-list"
                 className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16 scroll-mt-20"
             >
-                <div className="mb-6">
-                    <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                        បញ្ជីការងារថ្មីៗ
-                    </h2>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                        រកឃើញការងារចំនួន{' '}
-                        <span className="font-bold text-slate-900 dark:text-slate-100">
-                            {filteredJobs.length}
-                        </span>{' '}
-                        មុខតំណែង
-                    </p>
+                <div className="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+                    <div>
+                        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                            បញ្ជីការងារថ្មីៗ
+                        </h2>
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                            រកឃើញការងារចំនួន{' '}
+                            <span className="font-bold text-slate-900 dark:text-slate-100">
+                                {totalJobs}
+                            </span>{' '}
+                            មុខតំណែង
+                        </p>
+                    </div>
+                    {!loading && totalPages > 1 && (
+                        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                            ទំព័រ{' '}
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                {page}
+                            </span>{' '}
+                            នៃ{' '}
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                {totalPages}
+                            </span>
+                        </p>
+                    )}
                 </div>
 
                 <div className="flex flex-col lg:flex-row gap-8">
@@ -408,7 +476,7 @@ function Home() {
                         </div>
                     </aside>
 
-                    {/* Job Cards Grid */}
+                    {/* Job Cards Grid + Pagination */}
                     <div className="flex-1">
                         {error && (
                             <div className="bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 px-4 py-3 rounded-xl mb-5 text-sm">
@@ -418,14 +486,14 @@ function Home() {
 
                         {loading ? (
                             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                                {[1, 2, 3].map((n) => (
+                                {[1, 2, 3, 4, 5, 6].map((n) => (
                                     <div
                                         key={n}
                                         className="bg-white dark:bg-slate-900 h-52 rounded-2xl border border-slate-200 dark:border-slate-800 animate-pulse p-5"
                                     />
                                 ))}
                             </div>
-                        ) : filteredJobs.length === 0 ? (
+                        ) : jobs.length === 0 ? (
                             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center">
                                 <p className="text-slate-500 dark:text-slate-400 mb-3">
                                     មិនមានការងារដែលត្រូវនឹងការស្វែងរកទេ
@@ -438,66 +506,118 @@ function Home() {
                                 </button>
                             </div>
                         ) : (
-                            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                                {filteredJobs.map((job) => (
-                                    <div
-                                        key={job.id}
-                                        className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between hover:shadow-md hover:border-blue-200 dark:hover:border-blue-700 transition"
-                                    >
-                                        <div>
-                                            <div className="flex items-start justify-between gap-3 mb-3">
-                                                <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-lg shrink-0">
-                                                    {job.company_name ? job.company_name.charAt(0).toUpperCase() : 'J'}
-                                                </div>
-                                                <span className="text-xs font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded-full">
-                                                    {job.job_type}
-                                                </span>
-                                            </div>
-
-                                            <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg leading-snug mb-1">
-                                                {job.title}
-                                            </h3>
-
-                                            <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-3">
-                                                <Building2 className="w-4 h-4 shrink-0" />
-                                                <span>{job.company_name}</span>
-                                            </p>
-
-                                            <div className="space-y-1.5 text-sm text-slate-600 dark:text-slate-400 mb-4">
-                                                <p className="flex items-center gap-1.5">
-                                                    <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
-                                                    <span>{job.location}</span>
-                                                </p>
-                                                <p className="flex items-center gap-1.5">
-                                                    <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
-                                                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                                                        {job.salary_range || 'Negotiable'}
+                            <>
+                                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                                    {jobs.map((job) => (
+                                        <div
+                                            key={job.id}
+                                            className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between hover:shadow-md hover:border-blue-200 dark:hover:border-blue-700 transition"
+                                        >
+                                            <div>
+                                                <div className="flex items-start justify-between gap-3 mb-3">
+                                                    <div className="w-11 h-11 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-lg shrink-0">
+                                                        {job.company_name
+                                                            ? job.company_name.charAt(0).toUpperCase()
+                                                            : 'J'}
+                                                    </div>
+                                                    <span className="text-xs font-medium bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded-full">
+                                                        {job.job_type}
                                                     </span>
+                                                </div>
+
+                                                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-lg leading-snug mb-1">
+                                                    {job.title}
+                                                </h3>
+
+                                                <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mb-3">
+                                                    <Building2 className="w-4 h-4 shrink-0" />
+                                                    <span>{job.company_name}</span>
                                                 </p>
-                                                {job.deadline && (
-                                                    <p className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
-                                                        <Clock className="w-3.5 h-3.5 shrink-0" />
-                                                        <span>ផុតកំណត់៖ {job.deadline}</span>
+
+                                                <div className="space-y-1.5 text-sm text-slate-600 dark:text-slate-400 mb-4">
+                                                    <p className="flex items-center gap-1.5">
+                                                        <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                                                        <span>{job.location}</span>
                                                     </p>
-                                                )}
+                                                    <p className="flex items-center gap-1.5">
+                                                        <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
+                                                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                                                            {job.salary_range || 'Negotiable'}
+                                                        </span>
+                                                    </p>
+                                                    {job.deadline && (
+                                                        <p className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500">
+                                                            <Clock className="w-3.5 h-3.5 shrink-0" />
+                                                            <span>ផុតកំណត់៖ {job.deadline}</span>
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+
+                                            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                                                <span className="text-xs text-slate-400 dark:text-slate-500">
+                                                    {job.category_name}
+                                                </span>
+                                                <Link
+                                                    to={`/jobs/${job.id}`}
+                                                    className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
+                                                >
+                                                    មើលលម្អិត
+                                                    <ArrowRight className="w-4 h-4" />
+                                                </Link>
                                             </div>
                                         </div>
+                                    ))}
+                                </div>
 
-                                        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                                            <span className="text-xs text-slate-400 dark:text-slate-500">
-                                                {job.category_name}
-                                            </span>
-                                            <Link
-                                                to={`/jobs/${job.id}`}
-                                                className="inline-flex items-center gap-1 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300"
-                                            >
-                                                មើលលម្អិត
-                                                <ArrowRight className="w-4 h-4" />
-                                            </Link>
-                                        </div>
+                                {/* Pagination Controls */}
+                                {totalPages > 1 && (
+                                    <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePageChange(page - 1)}
+                                            disabled={page <= 1}
+                                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                                        >
+                                            <ChevronLeft className="w-4 h-4" />
+                                            <span>មុន</span>
+                                        </button>
+
+                                        {getPageNumbers().map((num, idx) =>
+                                            num === '...' ? (
+                                                <span
+                                                    key={`dots-${idx}`}
+                                                    className="px-2 py-2 text-sm text-slate-400 dark:text-slate-500 select-none"
+                                                >
+                                                    ...
+                                                </span>
+                                            ) : (
+                                                <button
+                                                    key={num}
+                                                    type="button"
+                                                    onClick={() => handlePageChange(num)}
+                                                    className={`min-w-10 px-3.5 py-2 rounded-xl text-sm font-semibold border transition cursor-pointer ${page === num
+                                                            ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
+                                                            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                                                        }`}
+                                                >
+                                                    {num}
+                                                </button>
+                                            )
+                                        )}
+
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePageChange(page + 1)}
+                                            disabled={page >= totalPages}
+                                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                                        >
+                                            <span>បន្ទាប់</span>
+                                            <ChevronRight className="w-4 h-4" />
+                                        </button>
                                     </div>
-                                ))}
-                            </div>
+                                )}
+                            </>
                         )}
                     </div>
                 </div>
