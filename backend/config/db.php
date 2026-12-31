@@ -1,5 +1,5 @@
 <?php
-// អានការកំណត់ពី backend/.env (ប្រើលើ Server ដោយមិន Push Password ឡើង GitHub)
+// អានការកំណត់ពី backend/.env (បើមាន)
 $envFile = __DIR__ . '/../.env';
 if (file_exists($envFile)) {
     $lines = file($envFile, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
@@ -18,7 +18,7 @@ if (file_exists($envFile)) {
     }
 }
 
-// អនុញ្ញាតឱ្យ React (CORS) អាចហៅ API នេះបាន
+// អនុញ្ញាតឱ្យ React (CORS) ហៅ API បាន
 $allowedOrigin = getenv('CORS_ORIGIN') ?: '*';
 header("Access-Control-Allow-Origin: $allowedOrigin");
 header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
@@ -36,14 +36,25 @@ $db_name = getenv('DB_NAME') ?: 'job_portal_db';
 $username = getenv('DB_USER') ?: 'root';
 $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
 $appEnv = getenv('APP_ENV') ?: 'local';
+$useSsl = strtolower((string)(getenv('DB_SSL') ?: 'false')) === 'true';
 
 try {
     $dsn = "mysql:host=$host;port=$port;dbname=$db_name;charset=utf8mb4";
-    $conn = new PDO($dsn, $username, $password, [
+    $options = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
-    ]);
+    ];
+
+    if ($useSsl) {
+        $caPath = '/etc/ssl/certs/ca-certificates.crt';
+        if (file_exists($caPath)) {
+            $options[PDO::MYSQL_ATTR_SSL_CA] = $caPath;
+        }
+        $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = true;
+    }
+
+    $conn = new PDO($dsn, $username, $password, $options);
 } catch (PDOException $e) {
     http_response_code(500);
     $message = $appEnv === 'production'
